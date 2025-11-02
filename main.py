@@ -61,10 +61,13 @@ if "messages" not in st.session_state:
         st.stop()
     
     st.session_state.openai_obj = OpenAI(api_key=api_key)
+    
+    # レベル別の温度設定（より一貫性のある回答のため）
     st.session_state.llm = ChatOpenAI(
         model_name="gpt-4o-mini", 
-        temperature=0.5,
-        openai_api_key=api_key
+        temperature=0.3,  # 0.5から0.3に下げて一貫性を向上
+        openai_api_key=api_key,
+        max_tokens=150,  # 回答長を制限して的確な応答を促進
     )
     st.session_state.memory = ConversationSummaryBufferMemory(
         llm=st.session_state.llm,
@@ -72,13 +75,13 @@ if "messages" not in st.session_state:
         return_messages=True
     )
 
-    # モード「日常英会話」用のChain作成
-    st.session_state.chain_basic_conversation = ft.create_chain(ct.SYSTEM_TEMPLATE_BASIC_CONVERSATION)
+    # 初期のチェーン作成（後でレベルに応じて更新される）
+    st.session_state.chain_basic_conversation = None
 
 # 初期表示
 # col1, col2, col3, col4 = st.columns([1, 1, 1, 2])
-# 提出課題用
-col1, col2, col3, col4 = st.columns([2, 2, 3, 3])
+# 提出課題用（英語レベル選択を追加）
+col1, col2, col3, col4 = st.columns([2, 2, 2, 4])
 with col1:
     if st.session_state.start_flg:
         st.button("開始", use_container_width=True, type="primary")
@@ -87,6 +90,11 @@ with col1:
 with col2:
     st.session_state.speed = st.selectbox(label="再生速度", options=ct.PLAY_SPEED_OPTION, index=3, label_visibility="collapsed")
 with col3:
+    # 英語レベル選択を追加
+    if "english_level" not in st.session_state:
+        st.session_state.english_level = ct.ENGLISH_LEVEL_OPTION[1]  # デフォルトは中級者
+    st.session_state.english_level = st.selectbox(label="英語レベル", options=ct.ENGLISH_LEVEL_OPTION, index=1, label_visibility="collapsed")
+with col4:
     st.session_state.mode = st.selectbox(label="モード", options=[ct.MODE_1, ct.MODE_2, ct.MODE_3], label_visibility="collapsed")
     # モードを変更した際の処理
     if st.session_state.mode != st.session_state.pre_mode:
@@ -206,6 +214,15 @@ if st.session_state.start_flg:
     
     # モード：「日常英会話」
     if st.session_state.mode == ct.MODE_1:
+        # レベル対応のチェーンを作成（必要に応じて更新）
+        if (st.session_state.chain_basic_conversation is None or 
+            getattr(st.session_state, 'current_level', None) != st.session_state.english_level):
+            st.session_state.chain_basic_conversation = ft.create_chain(
+                ct.SYSTEM_TEMPLATE_BASIC_CONVERSATION, 
+                st.session_state.english_level
+            )
+            st.session_state.current_level = st.session_state.english_level
+        
         # 音声入力を受け取って音声ファイルを作成
         audio_input_file_path = f"{ct.AUDIO_INPUT_DIR}/audio_input_{int(time.time())}.wav"
         ft.record_audio(audio_input_file_path)

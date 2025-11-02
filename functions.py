@@ -120,13 +120,21 @@ def play_wav(audio_output_file_path, speed=1.0):
     # LLMからの回答の音声ファイルを削除
     os.remove(audio_output_file_path)
 
-def create_chain(system_template):
+def create_chain(system_template, user_level=None):
     """
-    LLMによる回答生成用のChain作成
+    LLMによる回答生成用のChain作成（レベル対応版）
+    Args:
+        system_template: ベースとなるシステムテンプレート
+        user_level: ユーザーの英語レベル（初級者、中級者、上級者）
     """
+    
+    # レベル別の指示を追加
+    enhanced_template = system_template
+    if user_level and user_level in ct.LEVEL_SPECIFIC_INSTRUCTIONS:
+        enhanced_template += "\n\n" + ct.LEVEL_SPECIFIC_INSTRUCTIONS[user_level]
 
     prompt = ChatPromptTemplate.from_messages([
-        SystemMessage(content=system_template),
+        SystemMessage(content=enhanced_template),
         MessagesPlaceholder(variable_name="history"),
         HumanMessagePromptTemplate.from_template("{input}")
     ])
